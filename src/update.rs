@@ -1315,6 +1315,19 @@ mod tests {
         }
         let short = desc.strip_suffix(" for Arch Linux").unwrap();
         assert!(read("packaging/cakefs.desktop").contains(&format!("\nComment={short}\n")));
+        // One license everywhere, and the packages ship its text.
+        assert!(read("LICENSE").starts_with(
+            "                    GNU AFFERO GENERAL PUBLIC LICENSE\n                       Version 3,"
+        ));
+        assert!(read("Cargo.toml").contains("\nlicense = \"AGPL-3.0-only\"\n"));
+        for file in ["PKGBUILD", "packaging/aur/PKGBUILD"] {
+            let text = read(file);
+            assert!(text.contains("\nlicense=('AGPL-3.0-only')\n"), "{file}");
+            assert!(
+                text.contains(" \"$pkgdir/usr/share/licenses/$pkgname/LICENSE\"\n"),
+                "{file} does not install LICENSE"
+            );
+        }
         let sizes = ICON_SIZES.map(|n| n.to_string()).join(" ");
         for file in [
             "install.sh",

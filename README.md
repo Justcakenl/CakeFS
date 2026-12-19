@@ -4,7 +4,7 @@
 
 **CakeFS is a fast terminal file manager and disk-usage viewer (Storage) for Arch Linux, written in Rust.**
 
-![License: MIT](https://img.shields.io/badge/license-MIT-pink)
+![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)
 ![Rust edition 2024](https://img.shields.io/badge/rust-edition%202024-orange)
 ![Status: beta](https://img.shields.io/badge/status-beta-yellow)
@@ -1265,4 +1265,4 @@ Not measured because not installed: nnn, yazi, ranger, mc, lf, vifm, broot, xplr
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+CakeFS is free software under the GNU Affero General Public License, version 3 (AGPL-3.0-only); see [LICENSE](LICENSE). You may use, study, change and share it. If you share a changed version, or let others use it over a network, you must give them the source of your version under the same license.

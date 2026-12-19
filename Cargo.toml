@@ -3,7 +3,7 @@ name = "cakefs"
 version = "0.1.0"
 edition = "2024"
 description = "Fast terminal file manager and disk usage viewer for Arch Linux"
-license = "MIT"
+license = "AGPL-3.0-only"
 
 [dependencies]
 crossterm = { version = "0.29", default-features = false, features = ["events"] }

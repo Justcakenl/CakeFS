@@ -8,7 +8,7 @@ pkgrel=1
 pkgdesc="Fast terminal file manager and disk usage viewer for Arch Linux"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Justcakenl/CakeFS"
-license=('MIT')
+license=('AGPL-3.0-only')
 depends=('gcc-libs' 'glibc')
 makedepends=('cargo')
 optdepends=('wl-clipboard: copy a path or command (y)'
@@ -41,6 +41,7 @@ package() {
   install -Dm755 "$srcdir/target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
   ln -s "$pkgname" "$pkgdir/usr/bin/CakeFS"
   install -Dm644 "$startdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$startdir/packaging/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
   for n in 16 32 48 64 128 256 512; do
     install -Dm644 "$startdir/packaging/icons/$pkgname-$n.png" \

@@ -22,7 +22,7 @@
 
 ## Quick start
 
-The one-line install works once the repository is public and a release exists. Until then, build from the checkout (see [Install](#install)).
+This installs the latest release into ~/.local/bin without root; to build it yourself, see [Install](#install).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Justcakenl/CakeFS/main/install.sh | sh
@@ -131,8 +131,6 @@ CakeFS runs on Linux. Pick the line that fits you:
 | Arch Linux and derivatives (Manjaro, EndeavourOS, CachyOS) | [**Arch family: one line**](#arch-family-one-line) with `install.sh`, or [build this checkout](#arch-family-from-this-checkout), or the [AUR PKGBUILD](packaging/aur/PKGBUILD) |
 | Any other Linux | [**Any other Linux: build from source**](#any-other-linux-build-from-source) with cargo |
 
-> **The repository is private for now and has no release yet.** The one-line install and `--update` only work once the repository is public and a release has been made. Until then, build from the checkout.
-
 ### Arch family, one line
 
 Open a terminal and run:
@@ -148,20 +146,6 @@ The installer is a short POSIX shell script ([`install.sh`](install.sh)). Read i
 3. Installs it as `~/.local/bin/cakefs`, with a link `~/.local/bin/CakeFS` next to it, so the name with capitals starts the same program. An existing file there is only replaced if this script put it there.
 
 It needs `curl`, `sha256sum`, `grep`, `mktemp` and `timeout`. Options: `--version X.Y.Z` for a specific release, `--uninstall`, `--help`. Your config, pins and log are never touched.
-
-<details>
-<summary>The repository is private? Use your GitHub login</summary>
-
-A plain `curl` link gives "404 Not Found" for a private repository, because the download has no login. Log in once with the GitHub CLI (`sudo pacman -S github-cli && gh auth login`), then run:
-
-```bash
-gh api repos/Justcakenl/CakeFS/contents/install.sh \
-  -H "Accept: application/vnd.github.raw" | sh
-```
-
-That fetches the script only. The script itself downloads the release from GitHub without a login, so installing still needs the repository to be public and a release to exist.
-
-</details>
 
 ### Arch family from this checkout
 
@@ -203,7 +187,7 @@ Useful but optional: `wl-clipboard` to copy a path with `y`, and `xdg-utils` to 
 - **pacman or AUR:** update with `pacman` or your AUR helper. `--update` refuses a program under `/usr` (that belongs to the package manager).
 - **Built from source:** build again and copy the new binary over the old one.
 
-Both the one-line install and `--update` only work once the repository is public and has a release. `--update` never runs as root.
+`--update` never runs as root.
 
 ### Uninstall
 

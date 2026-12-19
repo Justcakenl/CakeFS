@@ -372,10 +372,43 @@ impl Write for HashingWriter<'_> {
 
 /// Download `url` with curl into `out`: at most `max` bytes, fixed
 /// arguments, no shell, no redirects, https only (tests: file only).
+/// What curl writes to stderr after the transfer: the address it ended at.
+const END_MARK: &str = "@cakefs-end ";
+
+/// Where a download may end after redirects: in tests (`=file`) a
+/// `file:///` URL; else https on github.com or one of GitHub's file hosts
+/// (`*.githubusercontent.com`), without a user, a port or odd characters.
+fn allowed_end(url: &str, proto: &str) -> bool {
+    if proto == "=file" {
+        return url.starts_with("file:///");
+    }
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let plain = host
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-');
+    plain
+        && (host == "github.com"
+            || host
+                .strip_suffix(".githubusercontent.com")
+                .is_some_and(|sub| !sub.is_empty()))
+}
+
+/// Downloads `url` into `out` with curl: only `proto`, also after a
+/// redirect (GitHub sends a release file from another host), at most 5 of
+/// them, TLS 1.2+, a time and a size limit. The address it ends at must
+/// pass [`allowed_end`]; otherwise the bytes are refused.
 fn fetch(curl: &Path, url: &str, proto: &str, max: u64, out: &mut dyn Write) -> Result<(), String> {
     let mut child = Command::new(curl)
         .args(["--proto", proto, "--tlsv1.2", "-fsS"])
+        .args(["-L", "--proto-redir", proto, "--max-redirs", "5"])
         .args(["--max-time", "120", "--max-filesize", &max.to_string()])
+        .args([
+            "-w",
+            &format!("%{{stderr}}\n{END_MARK}%{{url_effective}}\n"),
+        ])
         .arg(url)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -388,19 +421,34 @@ fn fetch(curl: &Path, url: &str, proto: &str, max: u64, out: &mut dyn Write) -> 
     if too_big || copied.is_err() {
         let _ = child.kill();
     }
-    let mut err = String::new();
+    let mut stderr = String::new();
     if let Some(e) = child.stderr.take() {
-        let _ = e.take(4096).read_to_string(&mut err);
+        let _ = e.take(8192).read_to_string(&mut stderr);
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     if too_big {
         return Err(format!("{url} is larger than {} MiB; refused", max >> 20));
     }
     copied.map_err(|e| format!("download of {url}: {e}"))?;
+    let (ends, err): (Vec<&str>, Vec<&str>) = stderr
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .partition(|l| l.starts_with(END_MARK));
     if !status.success() {
-        return Err(format!("download of {url} failed: {}", err.trim()));
+        return Err(format!(
+            "download of {url} failed: {}",
+            err.join(" ").trim()
+        ));
     }
-    Ok(())
+    match ends.last().map(|l| &l[END_MARK.len()..]) {
+        Some(end) if allowed_end(end, proto) => Ok(()),
+        Some(end) => Err(format!(
+            "download of {url} ended at {end}, not at GitHub; refused"
+        )),
+        None => Err(format!(
+            "download of {url}: curl did not say where it ended; refused"
+        )),
+    }
 }
 
 /// Tries of [`retry_busy`] and the pause between them.
@@ -591,6 +639,79 @@ mod tests {
         ] {
             assert!(release_url(Some(OsStr::new(bad))).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_download_may_only_end_at_github_over_https() {
+        for ok in [
+            "https://github.com/Justcakenl/CakeFS/releases/download/v0.1.0/SHA256SUMS",
+            "https://objects.githubusercontent.com/github-production-release-asset/1?x=y",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1",
+            "https://github.com",
+        ] {
+            assert!(allowed_end(ok, "=https"), "{ok}");
+        }
+        for bad in [
+            "http://github.com/x",
+            "https://github.com.evil.example/x",
+            "https://evil.example/github.com/x",
+            "https://evil.example/x.githubusercontent.com/",
+            "https://githubusercontent.com/x",
+            "https://.githubusercontent.com/x",
+            "https://user@github.com/x",
+            "https://github.com:8443/x",
+            "https://GitHub.com/x",
+            "https://evilgithub.com/x",
+            "ftp://github.com/x",
+            "file:///tmp/x",
+            "",
+        ] {
+            assert!(!allowed_end(bad, "=https"), "{bad}");
+        }
+        assert!(allowed_end("file:///tmp/rel/SHA256SUMS", "=file"));
+        assert!(!allowed_end("https://github.com/x", "=file"));
+    }
+
+    #[test]
+    fn a_download_that_ends_outside_github_is_refused() {
+        if !Path::new("/usr/bin/curl").exists() {
+            return;
+        }
+        let t = TestDir::new();
+        let mut s = setup(&t);
+        release(&t, "0.2.0", "echo cakefs 0.2.0");
+        // A curl that fetches the file but says it ended somewhere else (as
+        // a redirect would): the bytes are refused, nothing changes.
+        t.write(
+            "fakebin/curl",
+            b"#!/bin/sh\n/usr/bin/curl \"$@\" 2>/dev/null\necho '@cakefs-end https://github.com.evil.example/x' >&2\n",
+        );
+        std::fs::set_permissions(
+            t.path("fakebin/curl"),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+        s.path_var = Some(format!("{}:/usr/bin:/bin", t.path("fakebin").display()).into());
+        let (r, out) = run(&t, &s, "y\n");
+        let err = r.unwrap_err();
+        assert!(
+            err.contains("ended at https://github.com.evil.example/x, not at GitHub; refused"),
+            "{err}"
+        );
+        assert!(!out.contains("New version"), "{out}");
+        assert_eq!(std::fs::read(&s.exe).unwrap(), b"old program");
+        assert_eq!(left_in_bin(&t), ["cakefs"]);
+        // And one that says nothing about where it ended.
+        t.write(
+            "fakebin/curl",
+            b"#!/bin/sh\n/usr/bin/curl \"$@\" 2>/dev/null\n",
+        );
+        let err = run(&t, &s, "y\n").0.unwrap_err();
+        assert!(
+            err.contains("curl did not say where it ended; refused"),
+            "{err}"
+        );
+        assert_eq!(std::fs::read(&s.exe).unwrap(), b"old program");
     }
 
     #[test]
@@ -837,6 +958,84 @@ mod tests {
             .unwrap_or_default();
         names.sort();
         names
+    }
+
+    #[test]
+    fn install_script_downloads_only_end_at_github_over_https() {
+        let script =
+            std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("install.sh"))
+                .unwrap();
+        let start = script.find("allowed_end() {").unwrap();
+        let func = &script[start..start + script[start..].find("\n}\n").unwrap() + 3];
+        let ends = |proto: &str, url: &str| {
+            Command::new("/bin/sh")
+                .args([
+                    "-c",
+                    &format!("{func}proto='{proto}'; allowed_end \"$1\""),
+                    "sh",
+                    url,
+                ])
+                .env_clear()
+                .status()
+                .unwrap()
+                .success()
+        };
+        for ok in [
+            "https://github.com/Justcakenl/CakeFS/releases/download/v0.1.0/SHA256SUMS",
+            "https://objects.githubusercontent.com/github-production-release-asset/1?x=y",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1",
+            "https://github.com",
+        ] {
+            assert!(ends("=https", ok), "{ok}");
+        }
+        for bad in [
+            "http://github.com/x",
+            "https://github.com.evil.example/x",
+            "https://evil.example/github.com/x",
+            "https://evil.example/x.githubusercontent.com/",
+            "https://githubusercontent.com/x",
+            "https://.githubusercontent.com/x",
+            "https://user@github.com/x",
+            "https://github.com:8443/x",
+            "https://GitHub.com/x",
+            "https://evilgithub.com/x",
+            "ftp://github.com/x",
+            "file:///tmp/x",
+            "",
+        ] {
+            assert!(!ends("=https", bad), "{bad}");
+        }
+        assert!(ends("=file", "file:///tmp/rel/SHA256SUMS"));
+        assert!(!ends("=file", "https://github.com/x"));
+
+        // A curl that fetches the file but says it ended elsewhere: refused,
+        // nothing installed.
+        if !Path::new("/usr/bin/curl").exists()
+            || !["x86_64", "aarch64"].contains(&std::env::consts::ARCH)
+        {
+            return;
+        }
+        let t = TestDir::new();
+        std::fs::create_dir_all(t.path("home")).unwrap();
+        host_release(&t, "0.2.0", "echo cakefs 0.2.0");
+        t.write(
+            "fakebin/curl",
+            b"#!/bin/sh\n/usr/bin/curl \"$@\" >/dev/null || exit\nprintf https://github.com.evil.example/x\n",
+        );
+        std::fs::set_permissions(
+            t.path("fakebin/curl"),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+        let (ok, out) = install(&t, &[], None);
+        assert!(
+            !ok && out.contains(
+                "ended at https://github.com.evil.example/x, not at GitHub; nothing changed"
+            ),
+            "{out}"
+        );
+        assert!(bin_names(&t).is_empty() && data_names(&t).is_empty());
+        assert!(!t.path("home/.local/share/cakefs/installed").exists());
     }
 
     #[test]

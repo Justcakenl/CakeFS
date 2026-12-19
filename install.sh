@@ -179,11 +179,32 @@ die() {
     exit 1
 }
 
-# curl with fixed arguments: https only (tests: file), TLS 1.2+, no
-# redirects, a time and size limit.
+# curl with fixed arguments: https only (tests: file), also after a
+# redirect (GitHub sends a release file from another host), at most 5 of
+# them, TLS 1.2+, a time and size limit. Where it ends must pass allowed_end.
 fetch() {
-    curl --proto "$proto" --tlsv1.2 -fsS --max-time 120 --max-filesize "$3" -o "$2" "$1" ||
+    end=$(curl --proto "$proto" --tlsv1.2 -fsS -L --proto-redir "$proto" --max-redirs 5 \
+        --max-time 120 --max-filesize "$3" -w '%{url_effective}' -o "$2" "$1") ||
         die "download of $1 failed; nothing changed"
+    allowed_end "$end" || die "download of $1 ended at $end, not at GitHub; nothing changed"
+}
+
+# $1 may be where a download ended: in tests (file) a file:/// URL; else
+# https on github.com or *.githubusercontent.com, without a user, a port or
+# odd characters.
+allowed_end() {
+    if [ "$proto" = "=file" ]; then
+        case $1 in file:///*) return 0 ;; esac
+        return 1
+    fi
+    host=${1#https://}
+    [ "$host" != "$1" ] || return 1
+    host=${host%%[/?#]*}
+    case $host in
+        "" | *[!a-z0-9.-]*) return 1 ;;
+        github.com | ?*.githubusercontent.com) return 0 ;;
+    esac
+    return 1
 }
 
 # The file at $dest is the one this script installed last.

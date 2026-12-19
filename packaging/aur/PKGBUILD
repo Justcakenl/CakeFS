@@ -1,0 +1,48 @@
+# Maintainer: Justcakenl
+#
+# AUR variant: builds a published release from its source tarball.
+# scripts/release.sh fills in the version and checksum (dist/PKGBUILD).
+# For building this checkout instead, use the PKGBUILD in the project root.
+pkgname=cakefs
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Fast terminal file manager and disk usage viewer for Arch Linux"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Justcakenl/CakeFS"
+license=('MIT')
+depends=('gcc-libs' 'glibc')
+makedepends=('cargo')
+optdepends=('wl-clipboard: copy a path or command (y)'
+            'xdg-utils: open in the file manager (o)'
+            'pacman-contrib: paccache for the clean-up suggestion')
+# Cargo.toml already does LTO; no separate debug package.
+options=('!lto' '!debug')
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=('@SHA256@')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  CARGO_TARGET_DIR=target cargo build --release --frozen
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  CARGO_TARGET_DIR=target cargo test --frozen
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  ln -s "$pkgname" "$pkgdir/usr/bin/CakeFS"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "packaging/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+  for n in 16 32 48 64 128 256 512; do
+    install -Dm644 "packaging/icons/$pkgname-$n.png" \
+      "$pkgdir/usr/share/icons/hicolor/${n}x$n/apps/$pkgname.png"
+  done
+}

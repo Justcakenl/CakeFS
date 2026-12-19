@@ -1,0 +1,5 @@
+/target
+/bench-results
+/.makepkg
+/*.pkg.tar.*
+/dist

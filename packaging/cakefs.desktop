@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CakeFS
+Comment=Fast terminal file manager and disk usage viewer
+Exec=cakefs
+Icon=cakefs
+Terminal=true
+Categories=System;FileTools;FileManager;ConsoleOnly;

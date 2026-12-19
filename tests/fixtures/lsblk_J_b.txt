@@ -1,0 +1,107 @@
+{
+   "blockdevices": [
+      {
+         "name": "sda",
+         "maj:min": "8:0",
+         "rm": false,
+         "size": 2000398934016,
+         "ro": false,
+         "type": "disk",
+         "mountpoints": [],
+         "children": [
+            {
+               "name": "sda1",
+               "maj:min": "8:1",
+               "rm": false,
+               "size": 2000397795328,
+               "ro": false,
+               "type": "part",
+               "mountpoints": [
+                   "/mnt/data"
+               ]
+            }
+         ]
+      },{
+         "name": "sdb",
+         "maj:min": "8:16",
+         "rm": false,
+         "size": 3000592982016,
+         "ro": false,
+         "type": "disk",
+         "mountpoints": [],
+         "children": [
+            {
+               "name": "sdb1",
+               "maj:min": "8:17",
+               "rm": false,
+               "size": 3000591450112,
+               "ro": false,
+               "type": "part",
+               "mountpoints": [
+                   "/mnt/games"
+               ]
+            }
+         ]
+      },{
+         "name": "sr0",
+         "maj:min": "11:0",
+         "rm": true,
+         "size": 1073741312,
+         "ro": false,
+         "type": "rom",
+         "mountpoints": []
+      },{
+         "name": "zram0",
+         "maj:min": "252:0",
+         "rm": false,
+         "size": 8589934592,
+         "ro": false,
+         "type": "disk",
+         "mountpoints": [
+             "[SWAP]"
+         ]
+      },{
+         "name": "nvme0n1",
+         "maj:min": "259:0",
+         "rm": false,
+         "size": 256060514304,
+         "ro": false,
+         "type": "disk",
+         "mountpoints": [],
+         "children": [
+            {
+               "name": "nvme0n1p1",
+               "maj:min": "259:1",
+               "rm": false,
+               "size": 2147483648,
+               "ro": false,
+               "type": "part",
+               "mountpoints": [
+                   "/boot"
+               ]
+            },{
+               "name": "nvme0n1p2",
+               "maj:min": "259:2",
+               "rm": false,
+               "size": 253910581248,
+               "ro": false,
+               "type": "part",
+               "mountpoints": [],
+               "children": [
+                  {
+                     "name": "root",
+                     "maj:min": "253:0",
+                     "rm": false,
+                     "size": 253893804032,
+                     "ro": false,
+                     "type": "crypt",
+                     "mountpoints": [
+                         "/var/lib/omarchy/windows/mounts/users/1000/shared", "/var/lib/omarchy/windows/mounts/users/1000/storage", "/var/log", "/home", "/var/cache/pacman/pkg", "/"
+                     ]
+                  }
+               ]
+            }
+         ]
+      }
+   ]
+}

@@ -1,0 +1,15 @@
+dev              devtmpfs    16007588         0   16007588       0% /dev
+run              tmpfs       16384632     13556   16371076       1% /run
+efivarfs         efivarfs         192        36        152      19% /sys/firmware/efi/efivars
+shm              tmpfs       16384632     32464   16352168       1% /dev/shm
+/dev/mapper/root btrfs      247943168 125895368  119274216      52% /
+none             tmpfs           1024         0       1024       0% /run/credentials/systemd-journald.service
+tmpfs            tmpfs       16384632     19784   16364848       1% /tmp
+none             tmpfs           1024         0       1024       0% /run/credentials/systemd-resolved.service
+/dev/mapper/root btrfs      247943168 125895368  119274216      52% /var/cache/pacman/pkg
+/dev/mapper/root btrfs      247943168 125895368  119274216      52% /home
+/dev/mapper/root btrfs      247943168 125895368  119274216      52% /var/log
+/dev/nvme0n1p1   vfat         2093048    893932    1199116      43% /boot
+/dev/sdb1        ext4      2883129520 532050112 2351063024      19% /mnt/games
+/dev/sda1        ext4      1921724608 261312652 1660395572      14% /mnt/data
+tmpfs            tmpfs        3276924      3856    3273068       1% /run/user/1000
